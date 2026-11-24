@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 #
-# Prepare a running WiFiChallenge Lab VirtualBox VM for manual export and
-# import into AWS EC2. Run this INSIDE the guest, then shut it down and export
-# it as an OVA from VirtualBox. No host-side conversion tooling is required.
+# Prepare a WiFiChallenge Lab guest for EC2. Run inside a VirtualBox guest
+# before exporting it, or use --ec2-image inside a disposable EC2 bake instance.
 
 set -Eeuo pipefail
 
 SCRIPT_NAME="$(basename "$0")"
 DRY_RUN=0
+EC2_IMAGE=0
 SKIP_VBOX_REMOVAL=0
 SKIP_RDP_TUNING=0
 KEEP_GDM=0
@@ -17,19 +17,20 @@ usage() {
   cat <<EOF
 Usage: $SCRIPT_NAME [options]
 
-Run inside the powered-on VirtualBox guest, before manually exporting it as an
-OVA for AWS VM Import/Export.
+Run inside a powered-on VirtualBox guest before exporting it as an OVA, or
+inside an EC2 build instance before creating a new AMI.
 
 Options:
   --dry-run             Show the actions without changing the guest.
+  --ec2-image           Tune an existing EC2 guest without changing its
+                        uplink, bootloader, initramfs, or guest additions.
   --skip-vbox-removal   Retain VirtualBox Guest Additions (not recommended).
-  --skip-rdp-tuning     Leave the RDP first-connection warm-up out of the image.
-  --keep-gdm            Keep the local gdm3 autologin desktop. Costs the first
-                        RDP session CPU and RAM, and is useless on EC2.
+  --skip-rdp-tuning     Skip xrdp and desktop performance tuning.
+  --keep-gdm            Keep the local gdm3 autologin desktop.
   -h, --help            Show this help.
 
 The script must run as root. When started as a regular user, it re-runs itself
-through sudo. It does not shut down or export the VM.
+through sudo. It leaves shutdown and image creation to the caller.
 EOF
 }
 
@@ -46,21 +47,53 @@ run() {
   fi
 }
 
-# Set a key in xrdp.ini's [Globals]. Rewrites the key in place when it is
-# already there (commented-out defaults are left alone), otherwise inserts it
-# directly under the section header. Callers handle DRY_RUN.
-set_xrdp_global() {
-  local key="$1" value="$2"
-  if grep -qE "^[[:space:]]*${key}=" /etc/xrdp/xrdp.ini; then
-    sed -i -E "s/^[[:space:]]*${key}=.*/${key}=${value}/" /etc/xrdp/xrdp.ini
+tune_xrdp() {
+  local config="$1" updated
+  config="$(readlink -e -- "$config")"
+  if (( DRY_RUN )); then
+    updated=/dev/null
   else
-    sed -i "0,/^\[Globals\]/s/^\[Globals\]/[Globals]\n${key}=${value}/" /etc/xrdp/xrdp.ini
+    updated="$(mktemp "${config}.XXXXXX")"
+  fi
+  if ! awk '
+    /^[[:space:]]*\[[^]]+\][[:space:]]*([;#].*)?$/ {
+      section = tolower($0)
+      sub(/^[[:space:]]*\[/, "", section)
+      sub(/\].*$/, "", section)
+      print
+      if (section == "globals") {
+        globals++
+        print "autorun=Xorg"
+        print "max_bpp=24"
+        print "tcp_nodelay=true"
+      }
+      if (section == "xorg") xorg++
+      next
+    }
+    section == "globals" &&
+      tolower($0) ~ /^[[:space:]]*(autorun|max_bpp|tcp_nodelay)[[:space:]]*=/ { next }
+    { print }
+    END { if (globals != 1 || xorg != 1) exit 1 }
+  ' "$config" > "$updated"; then
+    if (( ! DRY_RUN )); then rm -- "$updated"; fi
+    die "expected exactly one [Globals] and one [Xorg] section in $config"
+  fi
+  if (( DRY_RUN )); then
+    log '+ set autorun=Xorg, max_bpp=24 and tcp_nodelay=true in [Globals]'
+  elif cmp -s -- "$config" "$updated"; then
+    rm -- "$updated"
+  elif ! chown --reference="$config" "$updated" ||
+       ! chmod --reference="$config" "$updated" ||
+       ! mv -fT -- "$updated" "$config"; then
+    rm -- "$updated"
+    die "could not update $config"
   fi
 }
 
 while (( $# )); do
   case "$1" in
     --dry-run) DRY_RUN=1 ;;
+    --ec2-image) EC2_IMAGE=1 ;;
     --skip-vbox-removal) SKIP_VBOX_REMOVAL=1 ;;
     --skip-rdp-tuning) SKIP_RDP_TUNING=1 ;;
     --keep-gdm) KEEP_GDM=1 ;;
@@ -72,14 +105,28 @@ done
 
 if (( EUID != 0 )); then
   command -v sudo >/dev/null 2>&1 || die "run this script as root"
-  exec sudo -- "$0" "${ORIGINAL_ARGS[@]}"
+  exec sudo -- bash "$0" "${ORIGINAL_ARGS[@]}"
 fi
 
 [[ -r /etc/os-release ]] || die "this does not appear to be a Linux guest"
 . /etc/os-release
-log "Preparing ${PRETTY_NAME:-Linux} for AWS EC2 import..."
+log "Preparing ${PRETTY_NAME:-Linux} for AWS EC2 imaging..."
 
-if (( ! SKIP_VBOX_REMOVAL )); then
+if (( ! SKIP_RDP_TUNING )); then
+  [[ -f /etc/xrdp/xrdp.ini ]] || die 'xrdp.ini is missing; install xrdp or pass --skip-rdp-tuning'
+  command -v systemctl >/dev/null 2>&1 || die 'xrdp tuning requires systemd'
+  tune_xrdp /etc/xrdp/xrdp.ini
+  run systemctl enable xrdp.service
+fi
+
+lab_account="$(getent passwd user || awk -F: '$3>=1000 && $3<65534 && $1!="nobody" {print; exit}' /etc/passwd)"
+IFS=: read -r lab_user _ _ _ _ lab_home _ <<< "$lab_account"
+if [[ "$lab_home" != /* || "$lab_home" == / || ! -d "$lab_home" ]]; then
+  lab_user=
+  lab_home=
+fi
+
+if (( ! EC2_IMAGE && ! SKIP_VBOX_REMOVAL )); then
   log 'Removing VirtualBox Guest Additions and VirtualBox-only configuration...'
   if command -v systemctl >/dev/null 2>&1; then
     run systemctl disable vboxadd.service vboxadd-service.service vboxservice.service 2>/dev/null || true
@@ -96,7 +143,6 @@ if (( ! SKIP_VBOX_REMOVAL )); then
     done
     if (( ${#packages[@]} )); then
       run apt-get purge -y "${packages[@]}"
-      run apt-get autoremove -y
     fi
   fi
 
@@ -111,7 +157,10 @@ if (( ! SKIP_VBOX_REMOVAL )); then
   run rm -rf -- /opt/VBoxGuestAdditions-* /var/log/vboxadd-* /var/lib/VBoxGuestAdditions
   run rm -f -- /etc/init.d/vboxadd /etc/init.d/vboxadd-service /etc/init.d/vboxadd-x11
   run rm -f -- /etc/modules-load.d/*vbox*.conf /etc/modprobe.d/*vbox*.conf
-  run rm -f -- /etc/X11/xorg.conf /etc/X11/xorg.conf.d/*vbox*.conf
+  run rm -f -- /etc/X11/xorg.conf.d/*vbox*.conf
+  if [[ -f /etc/X11/xorg.conf ]] && grep -Eiq 'VirtualBox|vbox(video|mouse)' /etc/X11/xorg.conf; then
+    run rm -- /etc/X11/xorg.conf
+  fi
 
   # A vboxsf mount or this lab's static host-only network cannot work in EC2.
   if [[ -f /etc/fstab ]]; then
@@ -120,12 +169,13 @@ if (( ! SKIP_VBOX_REMOVAL )); then
   run rm -f -- /etc/NetworkManager/system-connections/eth1-hostonly.nmconnection
 fi
 
-log 'Configuring an EC2-compatible DHCP uplink...'
-run install -d -m 700 /etc/NetworkManager/system-connections
-if (( DRY_RUN )); then
-  log '+ write /etc/NetworkManager/system-connections/eth0-nat.nmconnection (DHCP on eth0)'
-else
-  cat > /etc/NetworkManager/system-connections/eth0-nat.nmconnection <<'EOF'
+if (( ! EC2_IMAGE )); then
+  log 'Configuring an EC2-compatible DHCP uplink...'
+  run install -d -m 700 /etc/NetworkManager/system-connections
+  if (( DRY_RUN )); then
+    log '+ write /etc/NetworkManager/system-connections/eth0-nat.nmconnection (DHCP on eth0)'
+  else
+    (umask 077; cat > /etc/NetworkManager/system-connections/eth0-nat.nmconnection) <<'EOF'
 [connection]
 id=eth0-nat
 type=ethernet
@@ -139,7 +189,8 @@ method=auto
 [ipv6]
 method=auto
 EOF
-  chmod 600 /etc/NetworkManager/system-connections/eth0-nat.nmconnection
+    chmod 600 /etc/NetworkManager/system-connections/eth0-nat.nmconnection
+  fi
 fi
 
 # ibus-ui-gtk3, from the "ibus" package, pops "Keymap changes do not work in
@@ -161,59 +212,47 @@ if command -v dpkg-query >/dev/null 2>&1 && command -v apt-get >/dev/null 2>&1; 
   done
 fi
 if (( ${#ibus_packages[@]} )); then
-  # gnome-shell only Recommends ibus, so this guard should never fire, but a
-  # silently desktop-less image is not a failure mode worth risking on export.
-  if apt-get -s purge "${ibus_packages[@]}" 2>/dev/null |
-       grep -qE '^(Remv|Purg) (gnome-shell|gnome-session|gnome-core|gdm3|xrdp) '; then
-    log 'WARNING: purging IBus would remove the desktop; leaving it installed.'
+  if ! purge_plan="$(LC_ALL=C apt-get -s purge "${ibus_packages[@]}")"; then
+    log 'WARNING: APT could not simulate the IBus purge; leaving the packages installed.'
+  elif awk '
+    $1 == "Remv" || $1 == "Purg" {
+      sub(/:.*/, "", $2)
+      if ($2 !~ /^(ibus|ibus-gtk3|ibus-gtk4|ibus-data)$/) other_removals = 1
+    }
+    END { exit !other_removals }
+  ' <<< "$purge_plan"; then
+    log 'WARNING: purging IBus would remove other packages; leaving IBus installed.'
   else
     run apt-get purge -y "${ibus_packages[@]}"
   fi
 fi
 
-# Belt and braces, and the actual fix if the guard above kept the package: stop
-# the X session from launching any input method. Per-user files go first so the
-# system default written below is what every session ends up reading.
-run rm -f -- /home/*/.xinputrc /etc/xdg/autostart/ibus.desktop
-run rm -f -- /home/*/.config/autostart/ibus.desktop
-if command -v im-config >/dev/null 2>&1; then
-  run im-config -n none || true
+# Clear the lab account's overrides as that user, since it controls its home.
+if [[ -n "$lab_user" ]]; then
+  run runuser -u "$lab_user" -- rm -f -- "$lab_home/.xinputrc" "$lab_home/.config/autostart/ibus.desktop"
 fi
-run pkill -x ibus-daemon || true
+run rm -f -- /etc/xdg/autostart/ibus.desktop
+if command -v im-config >/dev/null 2>&1; then
+  run im-config -n none || log 'WARNING: im-config could not set the system input-method default.'
+fi
 
-# ---------------------------------------------------------------------------
-# First-RDP-connection warm-up
-# ---------------------------------------------------------------------------
-# xrdp builds no session until a client authenticates, so everything the desktop
-# needs cold-starts inside that first connection: a fresh Xorg, a full
-# gnome-session rendered by llvmpipe, the per-user first-login script, and - on a
-# freshly imported AMI - every block of that stack faulted in from S3 by EBS lazy
-# loading. Later connections reuse the session and feel instant. The steps below
-# move that one-off work into the image and into boot, where nobody is waiting.
+# xrdp starts an Xorg/GNOME session after authentication. Bake persistent
+# settings now, then prefetch only the desktop files needed on a cold boot.
 if (( ! SKIP_RDP_TUNING )); then
   log 'Tuning the RDP server for a fast first connection...'
 
-  lab_user=''
-  if id -u user >/dev/null 2>&1; then
-    lab_user=user
-  else
-    lab_user="$(awk -F: '$3>=1000 && $3<65534 && $1!="nobody" {print $1; exit}' /etc/passwd)"
-  fi
-  lab_home=''
-  if [[ -n "$lab_user" ]]; then
-    lab_home="$(getent passwd "$lab_user" | cut -d: -f6)"
-  fi
-
-  # 1. Retire the local autologin desktop. install.sh points gdm3 at
-  #    AutomaticLogin=user and boots into graphical.target, which is right for a
-  #    hypervisor console but wrong for EC2: nobody ever looks at that screen,
-  #    and it leaves a second gnome-session for the same user competing with the
-  #    RDP one for CPU and for the shared (dbus-user-session) bus. Freeing it
-  #    gives the first RDP login the whole machine.
+  # The console autologin uses the same user bus as the RDP desktop and
+  # competes with it for CPU and RAM.
   if (( ! KEEP_GDM )) && command -v systemctl >/dev/null 2>&1; then
     log 'Disabling the console autologin session (EC2 has no local console)...'
     run systemctl set-default multi-user.target
     run systemctl disable gdm3.service 2>/dev/null || true
+
+    # Virtual Xorg outputs do not need a color profile. Stop colord from
+    # prompting for administrator authentication on the first GNOME login.
+    if systemctl cat colord.service >/dev/null 2>&1; then
+      run systemctl mask colord.service
+    fi
   fi
 
   # Unrelated to the console session, so not gated by --keep-gdm:
@@ -223,30 +262,29 @@ if (( ! SKIP_RDP_TUNING )); then
     run systemctl --global disable gnome-remote-desktop.service 2>/dev/null || true
   fi
 
-  # 2. Bake the first-login desktop setup into the image. /etc/configureUser.sh
-  #    is triggered from ~/.bashrc, so today it runs apt-get, locale-gen and
-  #    ~40 gsettings writes the first time a student opens a terminal inside the
-  #    RDP session. Run it now and it is already in the user's dconf database.
-  if [[ -n "$lab_user" && -r /etc/configureUser.sh ]]; then
-    log "Applying the first-login desktop setup now (user: ${lab_user})..."
-    if (( DRY_RUN )); then
-      log "+ runuser -u ${lab_user} -- dbus-run-session -- bash /etc/configureUser.sh"
-      log '+ remove the /etc/configureUser.sh trigger from the shell profiles'
-    elif runuser -u "$lab_user" -- env HOME="$lab_home" USER="$lab_user" \
-           LOGNAME="$lab_user" dbus-run-session -- bash /etc/configureUser.sh; then
-      # Only drop the trigger once the settings are known to be in place, so a
-      # failure here degrades to the current behaviour instead of an unthemed
-      # desktop that never self-heals.
-      for profile in /home/*/.bashrc /root/.bashrc; do
-        [[ -f "$profile" ]] || continue
-        sed -i '\|bash /etc/configureUser.sh|d' "$profile"
-      done
-    else
-      log 'WARNING: /etc/configureUser.sh failed; leaving the first-login trigger in place.'
+  # Only bake pending desktop setup and only clear the trigger for that user.
+  if [[ -n "$lab_home" ]]; then
+    desktop_env=(runuser -u "$lab_user" -- env -u XDG_RUNTIME_DIR -u XDG_CONFIG_HOME
+                 HOME="$lab_home" dbus-run-session --)
+    profile="$lab_home/.bashrc"
+    setup_trigger='^[[:space:]]*bash[[:space:]]+/etc/configureUser\.sh[[:space:]]*$'
+    if [[ -r /etc/configureUser.sh && -f "$profile" ]] &&
+       grep -qE "$setup_trigger" "$profile"; then
+      log "Baking first-login desktop settings for ${lab_user}..."
+      if run "${desktop_env[@]}" bash /etc/configureUser.sh; then
+        run runuser -u "$lab_user" -- sed -i -E "\|$setup_trigger|d" "$profile"
+      else
+        log 'WARNING: desktop setup failed; check /etc/configureUser.sh before imaging.'
+      fi
+    fi
+    # GNOME uses software rendering on the usual EC2 instance types.
+    if command -v gsettings >/dev/null 2>&1; then
+      run "${desktop_env[@]}" env -u GSETTINGS_BACKEND GIO_USE_VFS=local \
+        gsettings set org.gnome.desktop.interface enable-animations false ||
+        log "WARNING: could not disable GNOME animations for $lab_user."
     fi
   fi
 
-  # 3. Build the caches GNOME would otherwise generate during that first login.
   log 'Rebuilding font, icon, MIME, and GSettings caches...'
   if command -v fc-cache >/dev/null 2>&1; then
     run fc-cache -f || true
@@ -254,117 +292,137 @@ if (( ! SKIP_RDP_TUNING )); then
       run runuser -u "$lab_user" -- env HOME="$lab_home" fc-cache -f || true
     fi
   fi
-  command -v glib-compile-schemas >/dev/null 2>&1 &&
+  if command -v glib-compile-schemas >/dev/null 2>&1; then
     run glib-compile-schemas /usr/share/glib-2.0/schemas || true
-  command -v update-desktop-database >/dev/null 2>&1 &&
+  fi
+  if command -v update-desktop-database >/dev/null 2>&1; then
     run update-desktop-database /usr/share/applications || true
-  command -v update-mime-database >/dev/null 2>&1 &&
+  fi
+  if command -v update-mime-database >/dev/null 2>&1; then
     run update-mime-database /usr/share/mime || true
+  fi
   if command -v gtk-update-icon-cache >/dev/null 2>&1; then
     for theme in /usr/share/icons/Adwaita /usr/share/icons/hicolor; do
-      [[ -d "$theme" ]] && run gtk-update-icon-cache -f -q "$theme" || true
+      if [[ -d "$theme" ]]; then
+        run gtk-update-icon-cache -f -q "$theme" || true
+      fi
     done
   fi
 
-  # 4. Pre-fault the desktop stack into the page cache on every boot. This is
-  #    the part that only an imported AMI needs: its root volume is restored
-  #    from a snapshot, so each block is pulled from S3 the first time it is
-  #    read, and the first RDP login is what pays for all of them. Reading the
-  #    files at idle priority right after boot moves that cost off the
-  #    connection path.
   if (( DRY_RUN )); then
-    log '+ install /usr/local/sbin/warm-desktop-cache.sh + warm-desktop-cache.service'
+    log '+ install and enable bounded warm-desktop-cache.service after xrdp'
   else
     cat > /usr/local/sbin/warm-desktop-cache.sh <<'WARM_EOF'
 #!/bin/bash
-# Read the xrdp/Xorg/GNOME stack into the page cache so the first RDP session
-# after boot starts from RAM. On an EBS volume restored from a snapshot this
-# also forces the lazy load from S3 to happen here instead of mid-login.
-paths=(
-  /usr/bin/Xorg /usr/lib/xorg
-  /usr/sbin/xrdp /usr/sbin/xrdp-sesman /usr/lib/xrdp
-  /usr/bin/gnome-shell /usr/bin/gnome-session /usr/libexec/gnome-session-binary
-  /usr/lib/gnome-shell /usr/share/gnome-shell
-  /usr/lib/x86_64-linux-gnu/dri
-  /usr/lib/x86_64-linux-gnu/gtk-3.0
-  /usr/lib/x86_64-linux-gnu/gjs
-  /usr/share/icons/Adwaita
-  /usr/share/glib-2.0/schemas
-  /usr/share/fonts
-  /var/cache/fontconfig
-)
+# Prefetch up to 192 MiB of shared desktop files from a cold EBS volume.
 shopt -s nullglob
-# libLLVM/libgallium are the llvmpipe software renderer: large, and on the
-# critical path for every frame GNOME Shell draws without a GPU.
-paths+=(
-  /usr/lib/x86_64-linux-gnu/mutter-*
-  /usr/lib/x86_64-linux-gnu/libLLVM*.so.*
-  /usr/lib/x86_64-linux-gnu/libgallium*.so.*
-  /usr/lib/x86_64-linux-gnu/libgtk-3.so.*
-  /usr/lib/x86_64-linux-gnu/libgdk-3.so.*
-  /usr/lib/x86_64-linux-gnu/libmutter-*.so.*
-  /usr/lib/x86_64-linux-gnu/libgjs.so.*
-  /usr/lib/x86_64-linux-gnu/libgio-2.0.so.*
-  /usr/lib/x86_64-linux-gnu/libglib-2.0.so.*
-  /usr/lib/firefox-esr
-  /home/*/.cache
-  /home/*/.config
+paths=(
+  /usr/lib/xorg/Xorg /usr/lib/xorg/modules
+  /usr/lib/xrdp
+  /usr/bin/gnome-shell /usr/libexec/gnome-session-binary
+  /usr/share/gnome-shell
+  /usr/share/glib-2.0/schemas/gschemas.compiled
+  /var/cache/fontconfig
+  /usr/share/icons/Adwaita/icon-theme.cache
+  /usr/share/fonts/truetype/dejavu
+  /usr/lib/*-linux-gnu/libgtk-3.so.0
+  /usr/lib/*-linux-gnu/libglib-2.0.so.0
+  /usr/lib/*-linux-gnu/libgio-2.0.so.0
+  /usr/lib/*-linux-gnu/libmutter-*.so.0
+  /usr/lib/*-linux-gnu/libgjs.so.0
+  /usr/lib/*-linux-gnu/dri/swrast_dri.so
+  /usr/lib/*-linux-gnu/libLLVM-*.so.1
 )
-shopt -u nullglob
-
-(( ${#paths[@]} )) || exit 0
-find "${paths[@]}" -type f -print0 2>/dev/null | xargs -0 -r cat >/dev/null 2>&1 || true
+remaining=$((192 * 1024 * 1024))
+while IFS= read -r -d '' entry; do
+  size=${entry%% *}
+  file=${entry#* }
+  (( size > 0 )) || continue
+  if (( size > remaining )); then
+    size=$remaining
+  fi
+  remaining=$((remaining - size))
+  head -c "$size" -- "$file" >/dev/null
+  if (( remaining == 0 )); then
+    break
+  fi
+done < <(find -H "${paths[@]}" -type f -printf '%s %p\0' 2>/dev/null)
+exit 0
 WARM_EOF
     chmod 0755 /usr/local/sbin/warm-desktop-cache.sh
     cat > /etc/systemd/system/warm-desktop-cache.service <<'UNIT_EOF'
 [Unit]
-Description=Warm the xrdp/GNOME desktop stack into the page cache
-After=multi-user.target
+Description=Prefetch shared xrdp and GNOME files
+After=xrdp.service
 
 [Service]
-# Type=simple so nothing in the boot path waits on it, idle priority so it
-# yields to the lab containers and to a student who connects immediately.
-Type=simple
+Type=exec
+DynamicUser=yes
+NoNewPrivileges=yes
+ProtectHome=yes
 Nice=19
+CPUSchedulingPolicy=batch
+CPUWeight=10
 IOSchedulingClass=idle
-ExecStart=/usr/local/sbin/warm-desktop-cache.sh
+IOWeight=10
+ExecStart=/usr/bin/timeout --kill-after=2s 30s /usr/local/sbin/warm-desktop-cache.sh
+SuccessExitStatus=124
 
 [Install]
 WantedBy=multi-user.target
 UNIT_EOF
   fi
-  if command -v systemctl >/dev/null 2>&1; then
-    run systemctl daemon-reload
-    run systemctl enable warm-desktop-cache.service 2>/dev/null || true
-  fi
-
-  # 5. autorun skips the session-type chooser: without it xrdp shows a module
-  #    dropdown, and picking anything but Xorg (Xvnc, console) stalls until it
-  #    times out, which reads as a slow first connect. max_bpp drops the alpha
-  #    byte, which costs bandwidth and compression time on every frame over a
-  #    WAN link without adding anything the lab UI uses. installRDP.sh sets the
-  #    same depth at build time; this covers images built before that.
-  if [[ -f /etc/xrdp/xrdp.ini ]]; then
-    if (( DRY_RUN )); then
-      log '+ set autorun=Xorg and max_bpp=24 in /etc/xrdp/xrdp.ini'
-    else
-      set_xrdp_global autorun Xorg
-      set_xrdp_global max_bpp 24
-    fi
-  fi
+  run systemctl enable warm-desktop-cache.service
 fi
 
-# VM Import/Export does not support predictable interface names. This gives the
-# NetworkManager DHCP profile a stable eth0 target when EC2 presents its NIC.
-if [[ -f /etc/default/grub ]] && ! grep -q 'net.ifnames=0' /etc/default/grub; then
+# The image's network recovery polls for DHCP, potentially for over a minute.
+# Keep the fallback active while allowing the boot target to complete.
+if [[ -f /etc/systemd/system/ensure-net.service ]] && awk '
+  /^Type=oneshot$/ { oneshot = 1 }
+  /^ExecStart=/ { starts++ }
+  /^ExecStart=\/usr\/local\/sbin\/ensure-net\.sh$/ { recovery = 1 }
+  END { exit !(oneshot && starts == 1 && recovery) }
+' /etc/systemd/system/ensure-net.service; then
+  recovery_dir=/etc/systemd/system/ensure-net.service.d
   if (( DRY_RUN )); then
-    log '+ add net.ifnames=0 biosdevname=0 to GRUB_CMDLINE_LINUX_DEFAULT'
+    log "+ configure $recovery_dir/aws-boot.conf to run recovery asynchronously"
   else
-    if grep -q '^GRUB_CMDLINE_LINUX_DEFAULT=' /etc/default/grub; then
-      sed -i 's/^GRUB_CMDLINE_LINUX_DEFAULT="\(.*\)"/GRUB_CMDLINE_LINUX_DEFAULT="\1 net.ifnames=0 biosdevname=0"/' /etc/default/grub
-    else
-      printf '%s\n' 'GRUB_CMDLINE_LINUX_DEFAULT="net.ifnames=0 biosdevname=0"' >> /etc/default/grub
-    fi
+    install -d -m 0755 "$recovery_dir"
+    printf '[Service]\nType=exec\n' > "$recovery_dir/aws-boot.conf"
+  fi
+fi
+if command -v systemctl >/dev/null 2>&1; then
+  # Older images start a host DHCP server that fails on EC2. The lab's DHCP
+  # server runs in the AP container, and the EC2 uplink uses a DHCP client.
+  if (( EC2_IMAGE )) && systemctl is-failed --quiet isc-dhcp-server.service; then
+    run systemctl disable isc-dhcp-server.service
+  fi
+  run systemctl daemon-reload
+fi
+
+if (( EC2_IMAGE )); then
+  log 'EC2 guest preparation complete. Shut down the build instance before creating the AMI.'
+  exit 0
+fi
+
+# The DHCP profile expects a stable eth0. GRUB sources the drop-in after its
+# main config, including when the main assignment is single-quoted or expanded.
+if command -v update-grub >/dev/null 2>&1; then
+  grub_dropin=/etc/default/grub.d/99-wifichallenge-aws.cfg
+  if (( DRY_RUN )); then
+    log "+ write $grub_dropin (net.ifnames=0 biosdevname=0)"
+  else
+    install -d -m 0755 /etc/default/grub.d
+    cat > "$grub_dropin" <<'GRUB_EOF'
+case " ${GRUB_CMDLINE_LINUX_DEFAULT:-} " in
+  *" net.ifnames=0 "*) ;;
+  *) GRUB_CMDLINE_LINUX_DEFAULT="${GRUB_CMDLINE_LINUX_DEFAULT:+$GRUB_CMDLINE_LINUX_DEFAULT }net.ifnames=0" ;;
+esac
+case " $GRUB_CMDLINE_LINUX_DEFAULT " in
+  *" biosdevname=0 "*) ;;
+  *) GRUB_CMDLINE_LINUX_DEFAULT="$GRUB_CMDLINE_LINUX_DEFAULT biosdevname=0" ;;
+esac
+GRUB_EOF
   fi
 fi
 
@@ -392,18 +450,23 @@ if command -v systemctl >/dev/null 2>&1; then
   run systemctl enable ssh.service 2>/dev/null || true
 fi
 
-missing_drivers=()
-for driver in nvme ena; do
-  if ! find /lib/modules -type f -name "${driver}.ko*" -print -quit 2>/dev/null | grep -q .; then
-    missing_drivers+=("$driver")
+if command -v modinfo >/dev/null 2>&1; then
+  shopt -s nullglob
+  kernel_images=(/boot/vmlinuz-*)
+  shopt -u nullglob
+  for kernel_image in "${kernel_images[@]}"; do
+    kernel="${kernel_image#/boot/vmlinuz-}"
+    for driver in nvme ena; do
+      if ! modinfo -k "$kernel" "$driver" >/dev/null 2>&1; then
+        log "WARNING: $kernel has no $driver driver; check this kernel before booting on Nitro."
+      fi
+    done
+  done
+  if (( ${#kernel_images[@]} == 0 )); then
+    log 'WARNING: no kernel images found in /boot for Nitro driver verification.'
   fi
-done
-
-if (( ${#missing_drivers[@]} )); then
-  log "WARNING: kernel module(s) not found: ${missing_drivers[*]}"
-  log 'Do not import to a Nitro instance until the installed kernel has the required AWS drivers.'
 else
-  log 'AWS Nitro drivers found: ENA and NVMe.'
+  log 'WARNING: modinfo is unavailable; verify ENA and NVMe before booting on Nitro.'
 fi
 
 cat <<'EOF'
