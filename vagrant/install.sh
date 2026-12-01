@@ -1158,7 +1158,7 @@ To deepen your knowledge and practice WiFi security professionally, you can enro
 The course provides structured learning, practical challenges, and an internationally recognized certification.
 
 More information available at:
-https://academy.wifichallenge.com/courses/certified-wifichallenge-professional-cwp
+https://academy.securitypaths.com/course/certified-wifichallenge-professional-cwp
 
 ## Author
 

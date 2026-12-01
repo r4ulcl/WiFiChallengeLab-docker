@@ -1,45 +1,87 @@
 <p align="center">
-  <img src="images/B-WifiChallengeLab-LOGO.png" alt="WiFiChallengeLab Lab">
+  <a href="https://lab.WiFiChallenge.com/">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="images/B-WifiChallengeLab-LOGO-dark.svg">
+      <img src="images/B-WifiChallengeLab-LOGO.svg" alt="WiFiChallenge Lab" width="440">
+    </picture>
+  </a>
+</p>
+
+<p align="center">
+  Practice WiFi attacks against OPN, WPA2, WPA3 and Enterprise networks in a self-contained Docker lab.
+</p>
+
+<p align="center">
+  <a href="https://github.com/r4ulcl/WiFiChallengeLab-docker/releases"><img src="https://img.shields.io/badge/download%20the%20VM-238636?style=for-the-badge&logo=github&logoColor=white" alt="Download the VM"></a>
+  <a href="https://lab.WiFiChallenge.com/"><img src="https://img.shields.io/badge/play%20the%20challenges-30363D?style=for-the-badge&logo=googlechrome&logoColor=white" alt="Play the challenges"></a>
+  <a href="https://discord.gg/6DW6EnyVkt"><img src="https://img.shields.io/badge/discord-30363D?style=for-the-badge&logo=discord&logoColor=white" alt="Discord"></a>
 </p>
 
 <p align="center">
   <a href="https://github.com/r4ulcl/WiFiChallengeLab-docker/releases"><img src="https://img.shields.io/github/v/release/r4ulcl/WiFiChallengeLab-docker?style=flat&logo=github" alt="Latest release"></a>
   <a href="https://github.com/r4ulcl/WiFiChallengeLab-docker/blob/main/LICENSE"><img src="https://img.shields.io/github/license/r4ulcl/WiFiChallengeLab-docker?style=flat&logo=gnu" alt="License"></a>
-  <a href="https://github.com/r4ulcl/WiFiChallengeLab-docker/commits/main"><img src="https://img.shields.io/github/last-commit/r4ulcl/WiFiChallengeLab-docker/main?style=flat&logo=git&logoColor=white&label=last%20commit%20(main)" alt="Last commit (main)"></a>
+  <a href="https://github.com/r4ulcl/WiFiChallengeLab-docker/stargazers"><img src="https://img.shields.io/github/stars/r4ulcl/WiFiChallengeLab-docker?style=flat&logo=github" alt="Stars"></a>
   <a href="https://github.com/r4ulcl/WiFiChallengeLab-docker/commits/dev"><img src="https://img.shields.io/github/last-commit/r4ulcl/WiFiChallengeLab-docker/dev?style=flat&logo=git&logoColor=white&label=last%20commit%20(dev)" alt="Last commit (dev)"></a>
-  <a href="https://github.com/r4ulcl/WiFiChallengeLab-docker"><img src="https://img.shields.io/github/languages/top/r4ulcl/WiFiChallengeLab-docker?style=flat&logo=gnubash&logoColor=white" alt="Top language"></a>
+  <a href="https://hub.docker.com/r/r4ulcl/wifichallengelab-aps"><img src="https://img.shields.io/docker/pulls/r4ulcl/wifichallengelab-aps?style=flat&logo=docker&logoColor=white&label=aps%20pulls" alt="APs pulls"></a>
 </p>
 
-<p align="center">
-  <a href="https://github.com/r4ulcl/WiFiChallengeLab-docker/stargazers"><img src="https://img.shields.io/github/stars/r4ulcl/WiFiChallengeLab-docker?style=flat&logo=github" alt="Stars"></a>
+<div align="center">
+<details>
+<summary>Docker images, build status and project stats</summary>
+<br>
+
+<!-- Community -->
+<p>
+  <a href="https://academy.securitypaths.com/course/certified-wifichallenge-professional-cwp"><img src="https://img.shields.io/badge/course-CWP-F97316?style=flat&logo=bookstack&logoColor=white" alt="CWP course"></a>
+  <a href="https://x.com/wifichallenge"><img src="https://img.shields.io/badge/X-%40WiFiChallenge-000000?style=flat&logo=x&logoColor=white" alt="X (@WiFiChallenge)"></a>
+  <a href="https://x.com/SecurityPaths"><img src="https://img.shields.io/badge/X-%40SecurityPaths-000000?style=flat&logo=x&logoColor=white" alt="X (@SecurityPaths)"></a>
+  <a href="https://www.youtube.com/@WiFiChallenge"><img src="https://img.shields.io/badge/YouTube-%40WiFiChallenge-FF0000?style=flat&logo=youtube&logoColor=white" alt="YouTube"></a>
+  <a href="https://x.com/_r4ulcl_"><img src="https://img.shields.io/badge/X-%40__r4ulcl__-000000?style=flat&logo=x&logoColor=white" alt="X (@_r4ulcl_)"></a>
+</p>
+
+<!-- Project and activity -->
+<p>
+  <a href="https://github.com/r4ulcl/WiFiChallengeLab-docker"><img src="https://img.shields.io/github/languages/top/r4ulcl/WiFiChallengeLab-docker?style=flat&logo=gnubash&logoColor=white" alt="Top language"></a>
+  <a href="https://github.com/r4ulcl/WiFiChallengeLab-docker"><img src="https://sloc.xyz/github/r4ulcl/WiFiChallengeLab-docker" alt="Lines of code"></a>
+  <a href="https://github.com/r4ulcl/WiFiChallengeLab-docker/graphs/contributors"><img src="https://img.shields.io/github/contributors/r4ulcl/WiFiChallengeLab-docker?style=flat&logo=github" alt="Contributors"></a>
   <a href="https://github.com/r4ulcl/WiFiChallengeLab-docker/network/members"><img src="https://img.shields.io/github/forks/r4ulcl/WiFiChallengeLab-docker?style=flat&logo=github" alt="Forks"></a>
   <a href="https://github.com/r4ulcl/WiFiChallengeLab-docker/issues"><img src="https://img.shields.io/github/issues/r4ulcl/WiFiChallengeLab-docker?style=flat&logo=github" alt="Open issues"></a>
-  <a href="https://github.com/r4ulcl/WiFiChallengeLab-docker/graphs/contributors"><img src="https://img.shields.io/github/contributors/r4ulcl/WiFiChallengeLab-docker?style=flat&logo=github" alt="Contributors"></a>
-  <a href="https://github.com/r4ulcl/WiFiChallengeLab-docker"><img src="https://sloc.xyz/github/r4ulcl/WiFiChallengeLab-docker" alt="Lines of code"></a>
+  <a href="https://github.com/r4ulcl/WiFiChallengeLab-docker/commits/main"><img src="https://img.shields.io/github/last-commit/r4ulcl/WiFiChallengeLab-docker/main?style=flat&logo=git&logoColor=white&label=last%20commit%20(main)" alt="Last commit (main)"></a>
 </p>
 
-<p align="center">
-  <a href="https://hub.docker.com/r/r4ulcl/wifichallengelab-aps"><img src="https://img.shields.io/docker/image-size/r4ulcl/wifichallengelab-aps?style=flat&logo=docker&logoColor=white&label=aps" alt="APs Docker image size"></a>
-  <a href="https://hub.docker.com/r/r4ulcl/wifichallengelab-aps"><img src="https://img.shields.io/docker/pulls/r4ulcl/wifichallengelab-aps?style=flat&label=pulls" alt="APs Docker pulls"></a>
-  <a href="https://hub.docker.com/r/r4ulcl/wifichallengelab-clients"><img src="https://img.shields.io/docker/image-size/r4ulcl/wifichallengelab-clients?style=flat&logo=docker&logoColor=white&label=clients" alt="Clients Docker image size"></a>
-  <a href="https://hub.docker.com/r/r4ulcl/wifichallengelab-clients"><img src="https://img.shields.io/docker/pulls/r4ulcl/wifichallengelab-clients?style=flat&label=pulls" alt="Clients Docker pulls"></a>
-  <a href="https://hub.docker.com/r/r4ulcl/wifichallengelab-nzyme"><img src="https://img.shields.io/docker/image-size/r4ulcl/wifichallengelab-nzyme?style=flat&logo=docker&logoColor=white&label=nzyme" alt="nzyme Docker image size"></a>
-  <a href="https://hub.docker.com/r/r4ulcl/wifichallengelab-nzyme"><img src="https://img.shields.io/docker/pulls/r4ulcl/wifichallengelab-nzyme?style=flat&label=pulls" alt="nzyme Docker pulls"></a>
+<!-- Stack and platforms -->
+<p>
+  <img src="https://img.shields.io/badge/Docker-2496ED?style=flat&logo=docker&logoColor=white" alt="Docker">
+  <img src="https://img.shields.io/badge/Bash-4EAA25?style=flat&logo=gnubash&logoColor=white" alt="Bash">
+  <img src="https://img.shields.io/badge/Debian%2012-A81D33?style=flat&logo=debian&logoColor=white" alt="Debian 12">
+  <img src="https://img.shields.io/badge/Vagrant-1868F2?style=flat&logo=vagrant&logoColor=white" alt="Vagrant">
+  <img src="https://img.shields.io/badge/VirtualBox-183A61?style=flat&logo=virtualbox&logoColor=white" alt="VirtualBox">
+  <img src="https://img.shields.io/badge/VMware-607078?style=flat&logo=vmware&logoColor=white" alt="VMware">
+  <img src="https://img.shields.io/badge/QEMU-FF6600?style=flat&logo=qemu&logoColor=white" alt="QEMU">
+  <img src="https://img.shields.io/badge/x86--64%20%7C%20ARM64-0091BD?style=flat&logo=arm&logoColor=white" alt="x86-64 and ARM64">
 </p>
 
-<p align="center">
-  <a href="https://github.com/r4ulcl/WiFiChallengeLab-docker/actions/workflows/docker-image-aps.yml"><img src="https://github.com/r4ulcl/WiFiChallengeLab-docker/actions/workflows/docker-image-aps.yml/badge.svg" alt="APs build"></a>
-  <a href="https://github.com/r4ulcl/WiFiChallengeLab-docker/actions/workflows/docker-image-clients.yml"><img src="https://github.com/r4ulcl/WiFiChallengeLab-docker/actions/workflows/docker-image-clients.yml/badge.svg" alt="Clients build"></a>
-  <a href="https://github.com/r4ulcl/WiFiChallengeLab-docker/actions/workflows/docker-image-nzyme.yml"><img src="https://github.com/r4ulcl/WiFiChallengeLab-docker/actions/workflows/docker-image-nzyme.yml/badge.svg" alt="nzyme build"></a>
+<!-- Docker Hub images -->
+<p>
+  <a href="https://hub.docker.com/r/r4ulcl/wifichallengelab-aps"><img src="https://img.shields.io/docker/image-size/r4ulcl/wifichallengelab-aps?style=flat&logo=docker&logoColor=white&label=aps%20size" alt="APs image size"></a>
+  <a href="https://hub.docker.com/r/r4ulcl/wifichallengelab-clients"><img src="https://img.shields.io/docker/image-size/r4ulcl/wifichallengelab-clients?style=flat&logo=docker&logoColor=white&label=clients%20size" alt="Clients image size"></a>
+  <a href="https://hub.docker.com/r/r4ulcl/wifichallengelab-clients"><img src="https://img.shields.io/docker/pulls/r4ulcl/wifichallengelab-clients?style=flat&logo=docker&logoColor=white&label=clients%20pulls" alt="Clients pulls"></a>
+  <a href="https://hub.docker.com/r/r4ulcl/wifichallengelab-nzyme"><img src="https://img.shields.io/docker/image-size/r4ulcl/wifichallengelab-nzyme?style=flat&logo=docker&logoColor=white&label=nzyme%20size" alt="nzyme image size"></a>
+  <a href="https://hub.docker.com/r/r4ulcl/wifichallengelab-nzyme"><img src="https://img.shields.io/docker/pulls/r4ulcl/wifichallengelab-nzyme?style=flat&logo=docker&logoColor=white&label=nzyme%20pulls" alt="nzyme pulls"></a>
 </p>
 
-<p align="center">
-  <a href="https://github.com/r4ulcl/WiFiChallengeLab-docker/actions/workflows/docker-image-aps-dev.yml"><img src="https://github.com/r4ulcl/WiFiChallengeLab-docker/actions/workflows/docker-image-aps-dev.yml/badge.svg" alt="APs (dev) build"></a>
-  <a href="https://github.com/r4ulcl/WiFiChallengeLab-docker/actions/workflows/docker-image-clients-dev.yml"><img src="https://github.com/r4ulcl/WiFiChallengeLab-docker/actions/workflows/docker-image-clients-dev.yml/badge.svg" alt="Clients (dev) build"></a>
-  <a href="https://github.com/r4ulcl/WiFiChallengeLab-docker/actions/workflows/docker-image-nzyme-dev.yml"><img src="https://github.com/r4ulcl/WiFiChallengeLab-docker/actions/workflows/docker-image-nzyme-dev.yml/badge.svg" alt="nzyme (dev) build"></a>
+<!-- Builds -->
+<p>
+  <a href="https://github.com/r4ulcl/WiFiChallengeLab-docker/actions/workflows/docker-image-aps.yml"><img src="https://img.shields.io/github/actions/workflow/status/r4ulcl/WiFiChallengeLab-docker/docker-image-aps.yml?style=flat&logo=githubactions&logoColor=white&label=aps" alt="APs build"></a>
+  <a href="https://github.com/r4ulcl/WiFiChallengeLab-docker/actions/workflows/docker-image-clients.yml"><img src="https://img.shields.io/github/actions/workflow/status/r4ulcl/WiFiChallengeLab-docker/docker-image-clients.yml?style=flat&logo=githubactions&logoColor=white&label=clients" alt="Clients build"></a>
+  <a href="https://github.com/r4ulcl/WiFiChallengeLab-docker/actions/workflows/docker-image-nzyme.yml"><img src="https://img.shields.io/github/actions/workflow/status/r4ulcl/WiFiChallengeLab-docker/docker-image-nzyme.yml?style=flat&logo=githubactions&logoColor=white&label=nzyme" alt="nzyme build"></a>
+  <a href="https://github.com/r4ulcl/WiFiChallengeLab-docker/actions/workflows/docker-image-aps-dev.yml"><img src="https://img.shields.io/github/actions/workflow/status/r4ulcl/WiFiChallengeLab-docker/docker-image-aps-dev.yml?branch=dev&style=flat&logo=githubactions&logoColor=white&label=aps%20(dev)" alt="APs build (dev)"></a>
+  <a href="https://github.com/r4ulcl/WiFiChallengeLab-docker/actions/workflows/docker-image-clients-dev.yml"><img src="https://img.shields.io/github/actions/workflow/status/r4ulcl/WiFiChallengeLab-docker/docker-image-clients-dev.yml?branch=dev&style=flat&logo=githubactions&logoColor=white&label=clients%20(dev)" alt="Clients build (dev)"></a>
+  <a href="https://github.com/r4ulcl/WiFiChallengeLab-docker/actions/workflows/docker-image-nzyme-dev.yml"><img src="https://img.shields.io/github/actions/workflow/status/r4ulcl/WiFiChallengeLab-docker/docker-image-nzyme-dev.yml?branch=dev&style=flat&logo=githubactions&logoColor=white&label=nzyme%20(dev)" alt="nzyme build (dev)"></a>
 </p>
 
-# WiFiChallengeLab-docker
+</details>
+</div>
 
 Docker version of WiFiChallenge Lab with reworked challenges and improved stability. A Debian virtual machine with virtualized networks and clients to practice WiFi attacks against OPN, WPA2, WPA3 and Enterprise networks.
 
@@ -280,10 +322,16 @@ See [OPEN_SOURCE_REFERENCES.md](./OPEN_SOURCE_REFERENCES.md) for the upstream pr
 
 ## Support this project
 
+<p align="center">
+  <a href="https://academy.securitypaths.com/course/certified-wifichallenge-professional-cwp"><img src="https://img.shields.io/badge/CWP%20course-F97316?style=flat&logo=bookstack&logoColor=white" alt="CWP course"></a>
+  <a href="https://github.com/r4ulcl/WiFiChallengeLab-docker/stargazers"><img src="https://img.shields.io/badge/star%20the%20repo-181717?style=flat&logo=github&logoColor=white" alt="Star the repo"></a>
+  <a href="https://discord.gg/6DW6EnyVkt"><img src="https://img.shields.io/badge/join%20the-discord-5865F2?style=flat&logo=discord&logoColor=white" alt="Join the Discord"></a>
+</p>
+
 ### Certified WiFiChallenge Professional (CWP)
 
 <p align="center">
-  <a href="https://academy.wifichallenge.com/courses/certified-wifichallenge-professional-cwp">
+  <a href="https://academy.securitypaths.com/course/certified-wifichallenge-professional-cwp">
     <img src="https://import.cdn.thinkific.com/937577/eyw5HcfFRMml6M8GoFq3_FONDO%20CURSO.png">
   </a>
 </p>
